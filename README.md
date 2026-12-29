@@ -2,26 +2,9 @@
 
 [![CI](https://github.com/alifarzadjamali/agentic-document-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/alifarzadjamali/agentic-document-rag/actions/workflows/ci.yml)
 
-Ask questions about a folder of PDFs and get answers with page citations, or a refusal when the
-documents do not support an answer. Retrieval runs locally (Hugging Face embeddings with Chroma or
-FAISS), the agent is a LangGraph state machine on a local Ollama model, conversations are
-remembered per thread, the same tools are served over MCP, and an evaluation harness with a
-regression gate checks retrieval quality in CI.
+I started this as a way to teach retrieval with a folder of PDFs. You can ask a question, follow the citation back to the page, and ask a follow-up in the same conversation.
 
-It started as a small RAG teaching project; the [teaching material](#teaching-material) is still
-here.
-
-## What it shows
-
-- **LangGraph agent with explicit decision variables:** route, grade, rewrite and retry within a
-  budget, then a grounding check that refuses unsupported answers.
-- **Memory:** a SQLite checkpointer keyed by `thread_id`; follow-up questions are rewritten into
-  standalone questions from earlier turns.
-- **Two vector stores behind one interface:** Chroma and FAISS return the same cosine scores and,
-  on the golden set, the same rankings.
-- **MCP server:** `search_documents`, `answer_question` and `list_sources` for any MCP client.
-- **Evaluation harness:** hit@k, MRR, answer and refusal rates, citation accuracy, LLM-judge
-  faithfulness and latency, with a retrieval regression gate in CI.
+I compared Chroma and FAISS on the same 27 answerable questions. Both found the expected page in the first four results about 78% of the time. Changing the grounding prompt helped the agent answer more questions, but it still refused eight it could have answered. In six of those cases the right page never reached the model. The [evaluation](#evaluation) has both runs and the [teaching material](#teaching-material) is still here.
 
 ## Quick start
 
