@@ -4,34 +4,11 @@
 
 I started this as a way to teach retrieval with a folder of PDFs. You can ask a question, follow the citation back to the page, and ask a follow-up in the same conversation.
 
-I compared Chroma and FAISS on the same 27 answerable questions. Both found the expected page in the first four results about 78% of the time. Changing the grounding prompt helped the agent answer more questions, but it still refused eight it could have answered. In six of those cases the right page never reached the model. The [evaluation](#evaluation) has both runs and the [teaching material](#teaching-material) is still here.
+**“How many identical layers are in the Transformer encoder stack?”** The agent answered **six** and cited page 3 of `Attention.pdf` (stored as zero-based page index `2` in the trace). That page ranked first, and the agent answered on its first attempt. [Source page](data/pdf/Attention.pdf#page=3) · [Recorded answer and citation](https://github.com/alifarzadjamali/agentic-document-rag/blob/e9d68452f8d70cd01d11a0a0256620988a256a08/results/eval-agent-chroma-run2.json#L64-L93)
 
-## Quick start
+**“Which optimizer was used to train the Transformer, and with what beta values?”** The answer is on page 7. That page missed the top four in the retrieval test. In the agent run, the search for `Transformer optimizer beta values` used both attempts, and the agent returned “I could not find support for an answer in the indexed documents.” [Expected answer and page](eval/golden.jsonl) · [Recorded trace](https://github.com/alifarzadjamali/agentic-document-rag/blob/e9d68452f8d70cd01d11a0a0256620988a256a08/results/eval-agent-chroma-run2.json#L281-L305)
 
-You need Python 3.11 to 3.13, [uv](https://docs.astral.sh/uv/) and, for answers,
-[Ollama](https://ollama.com) with one chat model.
-
-```text
-git clone https://github.com/alifarzadjamali/agentic-document-rag.git
-cd agentic-document-rag
-uv sync --frozen
-uv run document-rag ingest
-uv run document-rag search "What is attention in a transformer?"
-
-ollama pull llama3.1:8b-instruct-q8_0
-uv run document-rag ask --agentic --trace "How many attention heads does the Transformer use?"
-uv run document-rag ask --agentic --thread demo "What is multi-head attention?"
-uv run document-rag ask --agentic --thread demo "Why does it use several of them?"
-```
-
-`ingest` reads `data/pdf/` (two bundled papers), chunks the text and builds the index in
-`data/vector_store/`. `search` shows retrieved passages without any language model. `--trace`
-prints the agent's decisions; `--thread` keeps conversation memory in `data/memory.sqlite`.
-Plain `ask` without `--agentic` is the one-shot baseline: retrieve once, then answer.
-
-Settings live in `.env` (copy `.env.example`). Set `VECTOR_BACKEND=faiss` to switch stores and
-ingest again. Set `LLM_PROVIDER=groq` and `GROQ_API_KEY` to use a hosted model instead of Ollama;
-retrieved passages are then sent to Groq.
+Tightening the grounding instructions helped the agent answer 19 of 27 answerable questions, up from 13. Of the eight it still refused, six had the same retrieval problem as the optimizer question. [Evaluation](#evaluation)
 
 ## Architecture
 
@@ -142,17 +119,6 @@ definition of support, the 8B model answered NO even to supported answers such a
 Run 2 uses the revised prompt. Retrieval is now the main limit: 6 of the 8 answerable questions
 the agent refused are exactly the 6 whose expected page was not in the top 4.
 
-### Limitations
-
-The agent still refuses 8 of the 27 answerable questions, mostly because fixed-size chunks and a
-small embedding model miss the right page. The golden set covers two papers in one field, so the
-numbers do not predict results on other documents.
-
-What the metrics miss: hit@k checks the page, not whether the chunk holds the fact. Keyword
-accuracy is strict about wording. The judge is itself a language model (a different one from the
-generator, to avoid it grading its own answers). 31 questions is a small set, and both runs are
-single runs of a stochastic system.
-
 ### Regression gate
 
 CI (`.github/workflows/ci.yml`) runs ruff, the test suite with scripted fake models, then builds
@@ -187,3 +153,33 @@ the idea, the [workshop](WORKSHOP.md) is a short hands-on exercise, and
 The original code and documentation are under [MIT](LICENSE). The example PDFs in `data/pdf/` are
 third-party reading material and are not licensed by this repository. Check the source documents'
 own terms before redistributing them.
+
+## Quick start
+
+**Find a page locally.** From the repo root, use Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/). The first ingest downloads the embedding model and indexes the two bundled PDFs. Search prints ranked passages with their source pages.
+
+```bash
+uv sync --frozen
+uv run document-rag ingest
+uv run document-rag search "How many identical layers are in the Transformer encoder stack?"
+```
+
+**Ask for a cited answer.** With [Ollama](https://ollama.com) running locally, use the same question to see the answer, citation and decision trace.
+
+```bash
+ollama pull llama3.1:8b-instruct-q8_0
+uv run document-rag ask --agentic --trace "How many identical layers are in the Transformer encoder stack?"
+```
+
+Use `--thread demo` on successive questions to preserve conversation memory. Plain `ask` retrieves once before answering. To switch to FAISS, set `VECTOR_BACKEND=faiss` in `.env` and ingest again. The [example settings](.env.example) also support Groq, which receives the retrieved passages when selected.
+
+## Limitations
+
+The agent still refuses 8 of the 27 answerable questions, mostly because fixed-size chunks and a
+small embedding model miss the right page. The golden set covers two papers in one field, so the
+numbers do not predict results on other documents.
+
+What the metrics miss: hit@k checks the page, not whether the chunk holds the fact. Keyword
+accuracy is strict about wording. The judge is itself a language model (a different one from the
+generator, to avoid it grading its own answers). 31 questions is a small set, and both runs are
+single runs of a stochastic system.
